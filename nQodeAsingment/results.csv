@@ -1,0 +1,41 @@
+id,category,amount_eur,decision,reasoning
+1,meal,22.00,REJECTED,"The receipt contains alcohol, which is not reimbursable under company policy."
+2,software,480.00,MANUAL_REVIEW,"Software costs 480.00 EUR, above the 200 EUR limit. Verify purchase authorization."
+3,accommodation,110.00,APPROVED,"Accommodation costs 110.00 EUR per night, within the allowed limit."
+4,meal,60.00,APPROVED,Meal is within the allowed limit of 80 EUR.
+5,services,150.00,APPROVED,"Services costs 150.00 EUR, within the 200 EUR limit."
+6,meal,25.00,APPROVED,Meal is within the allowed limit of 30 EUR.
+7,software,80.00,APPROVED,"Software costs 80.00 EUR, within the 200 EUR limit."
+8,meal,18.00,MANUAL_REVIEW,Duplicate document detected. Verify whether this expense has already been reimbursed.
+9,meal,95.00,REJECTED,Meal exceeds the allowed limit of 80 EUR.
+10,equipment,90.00,REJECTED,The documented purchase is a personal expense and is not eligible for reimbursement.
+11,services,60.00,MANUAL_REVIEW,The business purpose is unclear. Request additional justification from the employee.
+12,equipment,200.00,APPROVED,"Equipment costs 200.00 EUR, within the 200 EUR limit."
+13,transport,10.00,MANUAL_REVIEW,"Claimed amount is 30.00 EUR, but the document shows 10.00 EUR. Verify the discrepancy."
+14,software,49.00,APPROVED,"Software costs 49.00 EUR, within the 200 EUR limit."
+15,equipment,-20.00,MANUAL_REVIEW,Credit note detected. Verify the refund against the original expense.
+16,accommodation,115.00,APPROVED,"Accommodation costs 115.00 EUR per night, within the allowed limit."
+17,accommodation,140.00,APPROVED,"Accommodation costs 110.00 EUR per night, within the allowed limit."
+18,equipment,450.00,MANUAL_REVIEW,"Equipment costs 450.00 EUR, above the 200 EUR limit. Verify purchase authorization."
+19,meal,24.80,APPROVED,Meal is within the allowed limit of 80 EUR.
+20,transport,14.00,APPROVED,Taxi travel has a documented business purpose.
+21,services,40.00,MANUAL_REVIEW,Duplicate document detected. Verify whether this expense has already been reimbursed.
+22,accommodation,300.00,REJECTED,"Accommodation costs 150.00 EUR per night, exceeding the 120 EUR limit."
+23,meal,18.00,MANUAL_REVIEW,Duplicate document detected. Verify whether this expense has already been reimbursed.
+24,transport,9.00,APPROVED,Public transportation is covered by company policy.
+25,services,40.00,MANUAL_REVIEW,Duplicate document detected. Verify whether this expense has already been reimbursed.
+26,services,150.00,APPROVED,"Services costs 150.00 EUR, within the 200 EUR limit."
+27,services,100.00,APPROVED,"Services costs 100.00 EUR, within the 200 EUR limit."
+28,meal,40.00,REJECTED,Meal exceeds the allowed limit of 30 EUR.
+29,other,45.00,MANUAL_REVIEW,The business purpose is unclear. Request additional justification from the employee.
+30,equipment,530.00,MANUAL_REVIEW,"Equipment costs 400.00 EUR, above the 200 EUR limit. Verify purchase authorization."
+31,services,35.00,APPROVED,"Services costs 35.00 EUR, within the 200 EUR limit."
+32,transport,12.00,APPROVED,Public transportation is covered by company policy.
+33,transport,12.00,APPROVED,Taxi travel has a documented business purpose.
+34,equipment,150.00,APPROVED,"Equipment costs 150.00 EUR, within the 200 EUR limit."
+35,software,-12.00,MANUAL_REVIEW,Credit note detected. Verify the refund against the original expense.
+36,services,120.00,APPROVED,"Services costs 120.00 EUR, within the 200 EUR limit."
+37,transport,59.90,APPROVED,Public transportation is covered by company policy.
+38,software,12.00,APPROVED,"Software costs 12.00 EUR, within the 200 EUR limit."
+39,transport,30.00,APPROVED,Public transportation is covered by company policy.
+40,meal,6.00,APPROVED,Meal is within the allowed limit of 30 EUR.

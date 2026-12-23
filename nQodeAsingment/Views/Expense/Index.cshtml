@@ -1,0 +1,472 @@
+﻿@using nQodeAsingment.Enums
+@model IReadOnlyList<ExpenseResult>
+
+@{
+    Layout = null;
+
+    var total = Model?.Count ?? 0;
+
+    var approved = Model?.Count(x =>
+        x.Decision == ExpenseDecision.APPROVED) ?? 0;
+
+    var rejected = Model?.Count(x =>
+        x.Decision == ExpenseDecision.REJECTED) ?? 0;
+
+    var manualReview = Model?.Count(x =>
+        x.Decision == ExpenseDecision.MANUAL_REVIEW) ?? 0;
+
+    var totalAmount = Model?.Sum(x => x.AmountEur) ?? 0m;
+}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0" />
+
+    <title>Expense Review</title>
+
+    <link rel="stylesheet"
+          href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+
+    <style>
+        body {
+            background: #f4f6fa;
+            color: #192438;
+            font-family: 'Segoe UI', sans-serif;
+        }
+
+        .topbar {
+            background: #14213d;
+            padding: 22px 0;
+            color: white;
+        }
+
+        .brand {
+            font-size: 22px;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+        }
+
+        .subtitle {
+            color: #64748b;
+            font-size: 15px;
+        }
+
+        .panel {
+            background: white;
+            border: 1px solid #e2e8f0;
+            border-radius: 16px;
+            padding: 25px;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.03);
+        }
+
+        .stat-value {
+            font-size: 32px;
+            font-weight: 700;
+            margin-top: 8px;
+        }
+
+        .stat-label {
+            font-size: 14px;
+            color: #64748b;
+            font-weight: 500;
+        }
+
+        .approved {
+            color: #15803d;
+        }
+
+        .rejected {
+            color: #dc2626;
+        }
+
+        .manual {
+            color: #b45309;
+        }
+
+        .status {
+            display: inline-block;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .status-approved {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .status-rejected {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        .status-review {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+        .btn-process {
+            background: #2563eb;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 9px;
+            font-weight: 600;
+        }
+
+        .btn-process:hover {
+            background: #1d4ed8;
+            color: white;
+        }
+
+        .btn-download {
+            background: #059669;
+            color: white;
+            padding: 12px 24px;
+            border-radius: 9px;
+            font-weight: 600;
+        }
+
+        .btn-download:hover {
+            background: #047857;
+            color: white;
+        }
+
+        .table th {
+            background: #f8fafc;
+            color: #64748b;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            padding: 16px;
+        }
+
+        .table td {
+            padding: 16px;
+            vertical-align: middle;
+            font-size: 14px;
+        }
+
+        .reasoning {
+            min-width: 270px;
+            color: #475569;
+        }
+
+        .empty-state {
+            padding: 65px 20px;
+            text-align: center;
+        }
+
+        .loading-panel {
+            display: none;
+            text-align: center;
+            padding: 40px;
+        }
+
+        h1 {
+            font-weight: 700;
+            letter-spacing: -1px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <header class="topbar">
+        <div class="container d-flex justify-content-between align-items-center">
+            <div class="brand">
+                Expense Review
+            </div>
+
+            <span class="badge bg-light text-dark p-2">
+                Gemini AI
+            </span>
+        </div>
+    </header>
+
+    <main class="container py-5">
+
+        <div class="d-flex flex-wrap justify-content-between
+            align-items-center gap-3 mb-4">
+
+            <div>
+                <h1>Expense processing</h1>
+
+                <p class="subtitle mb-0">
+                    Automated receipt analysis and expense policy validation.
+                </p>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2">
+
+                <form asp-controller="Expense"
+                      asp-action="Process"
+                      method="post"
+                      id="processForm">
+
+                    <button type="submit"
+                            class="btn btn-process"
+                            id="processButton">
+
+                        Process expenses
+                    </button>
+
+                </form>
+
+                @if (Model != null && Model.Count > 0)
+                {
+                    <a asp-controller="Expense"
+                       asp-action="Download"
+                       class="btn btn-download">
+
+                        Download CSV
+                    </a>
+                }
+
+            </div>
+        </div>
+
+        @if (TempData["Error"] != null)
+        {
+            <div class="alert alert-danger">
+                @TempData["Error"]
+            </div>
+        }
+
+        <div id="loadingPanel"
+             class="panel loading-panel mb-4"
+             role="status">
+
+            <div class="spinner-border text-primary mb-3"></div>
+
+            <h4>Processing expense claims</h4>
+
+            <p class="subtitle">
+                Analyzing PDF documents, checking duplicates
+                and applying expense policies.
+            </p>
+
+            <p class="subtitle">
+                Processing may take several minutes due to API rate limits.
+                Please keep this page open.
+            </p>
+
+            <div id="timer" class="fw-bold text-primary">
+                Elapsed time: 00:00
+            </div>
+        </div>
+
+        @if (Model != null && Model.Any())
+        {
+            <div class="row g-3 mb-4">
+
+                <div class="col-6 col-lg-3">
+                    <div class="panel">
+                        <div class="stat-label">
+                            Total claims
+                        </div>
+
+                        <div class="stat-value">
+                            @total
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-6 col-lg-3">
+                    <div class="panel">
+                        <div class="stat-label">
+                            Approved
+                        </div>
+
+                        <div class="stat-value approved">
+                            @approved
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-6 col-lg-3">
+                    <div class="panel">
+                        <div class="stat-label">
+                            Rejected
+                        </div>
+
+                        <div class="stat-value rejected">
+                            @rejected
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-6 col-lg-3">
+                    <div class="panel">
+                        <div class="stat-label">
+                            Manual review
+                        </div>
+
+                        <div class="stat-value manual">
+                            @manualReview
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <div class="panel">
+
+                <div class="d-flex flex-wrap justify-content-between
+                    align-items-center gap-2 mb-4">
+
+                    <h4 class="fw-bold mb-0">
+                        Processing results
+                    </h4>
+
+                    <span class="fw-semibold">
+                        Total amount:
+                        @totalAmount.ToString("N2") EUR
+                    </span>
+                </div>
+
+                <div class="table-responsive">
+
+                    <table class="table table-hover">
+
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Category</th>
+                                <th>Amount</th>
+                                <th>Decision</th>
+                                <th>Reasoning</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+
+                            @foreach (var result in Model)
+                            {
+                                var badgeClass = result.Decision switch
+                                {
+                                    ExpenseDecision.APPROVED
+                                        => "status-approved",
+
+                                    ExpenseDecision.REJECTED
+                                        => "status-rejected",
+
+                                    _ => "status-review"
+                                };
+
+                                <tr>
+                                    <td class="fw-bold">
+                                        #@result.Id
+                                    </td>
+
+                                    <td>
+                                        @result.Category
+                                    </td>
+
+                                    <td class="fw-semibold text-nowrap">
+                                        @result.AmountEur.ToString("F2") €
+                                    </td>
+
+                                    <td>
+                                        <span class="status @badgeClass">
+                                            @result.Decision.ToString().Replace("_", " ")
+                                        </span>
+                                    </td>
+
+                                    <td class="reasoning">
+                                        @result.Reasoning
+                                    </td>
+                                </tr>
+                            }
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="panel empty-state" id="emptyState">
+
+                <h4 class="fw-bold">
+                    Ready to process expenses
+                </h4>
+
+                <p class="subtitle">
+                    Process employee expense claims using AI-powered
+                    document analysis and automated policy checks.
+                </p>
+
+                <div class="mt-4">
+                    <span class="badge bg-light text-dark p-3">
+                        CSV input
+                    </span>
+
+                    <span class="badge bg-light text-dark p-3">
+                        PDF analysis
+                    </span>
+
+                    <span class="badge bg-light text-dark p-3">
+                        Duplicate detection
+                    </span>
+
+                    <span class="badge bg-light text-dark p-3">
+                        Policy validation
+                    </span>
+                </div>
+
+            </div>
+        }
+
+    </main>
+
+    <script>
+        const form = document.getElementById("processForm");
+
+        form.addEventListener("submit", function () {
+
+            const button = document.getElementById("processButton");
+
+            button.disabled = true;
+            button.textContent = "Processing...";
+
+            document.getElementById("loadingPanel")
+                .style.display = "block";
+
+            const emptyState = document.getElementById("emptyState");
+
+            if (emptyState) {
+                emptyState.style.display = "none";
+            }
+
+            const startTime = Date.now();
+
+            setInterval(function () {
+
+                const elapsed = Math.floor(
+                    (Date.now() - startTime) / 1000);
+
+                const minutes = String(
+                    Math.floor(elapsed / 60)
+                ).padStart(2, "0");
+
+                const seconds = String(
+                    elapsed % 60
+                ).padStart(2, "0");
+
+                document.getElementById("timer").textContent =
+                    "Elapsed time: " + minutes + ":" + seconds;
+
+            }, 1000);
+        });
+    </script>
+
+</body>
+</html>
