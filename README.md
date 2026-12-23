@@ -1,54 +1,52 @@
 # AI expense review
 
-An ASP.NET Core MVC application that checks employee expense claims against their PDF receipts. It processes the 40 supplied claims and produces [results.csv](nQodeAsingment/results.csv), with one decision and a short explanation per claim.
+I built this ASP.NET Core MVC application to review employee expense claims against their PDF receipts. Each claim receives a decision, a category, the amount shown on the document and a short explanation. The web interface displays the results and provides a CSV export.
 
-## Run locally
+The [completed report](nQodeAsingment/results.csv) covers all 40 claims in the assignment.
 
-Install the .NET 10 SDK and obtain a [Gemini API key](https://aistudio.google.com/api-keys). The sample CSV and PDFs are included. No database is required.
+| Approved | Rejected | Flagged for manual review |
+| ---: | ---: | ---: |
+| 23 | 5 | 12 |
+
+## How the application makes decisions
+
+I used Gemini to interpret the receipts and C# to apply the reimbursement policy. This keeps the spending limits consistent across claims and makes it possible to trace each decision back to the evidence.
+
+[AiService](nQodeAsingment/Service/AiService.cs) sends Gemini the PDF and the employee's description. I left the claimed amount out of the prompt so the model reads the total independently. Gemini returns structured data including line items, categories and evidence of business purpose, client meals, alcohol or personal purchases.
+
+[ExpenseDecisionService](nQodeAsingment/Service/ExpenseDecisionService.cs) compares the extracted total with the claim and checks that the line items add up within EUR 0.01. For mixed receipts, it groups items by category and applies the relevant limit to the largest subtotal. The report retains the full receipt amount.
+
+### Examples from the report
+
+| Claim | Evidence | Decision |
+| --- | --- | --- |
+| #13 | The employee claimed EUR 30 for a bus ticket. The receipt shows EUR 10. | **Manual review** to resolve the difference, even though public transport is eligible. |
+| #17 | A EUR 140 receipt includes EUR 110 for one night of accommodation. | **Approved** because the accommodation subtotal is within the EUR 120 nightly limit. |
+| #22 | Two nights of accommodation cost EUR 300. | **Rejected** because EUR 150 per night exceeds the limit. |
+
+### Policy and exceptions
+
+Meals have a EUR 30 limit, rising to EUR 80 for a meal with a named client. Alcohol and personal purchases lead to rejection. Public transport and taxis with a documented business purpose are eligible. Equipment, software and services above EUR 200 require manual review.
+
+[ExpenseProcessingService](nQodeAsingment/Service/ExpenseProcessingService.cs) compares PDF hashes before processing. Both claims in a duplicate pair go to review because the file alone cannot establish which submission is valid. Credit notes, unclear business purpose and incomplete evidence also require review. If Gemini cannot extract a receipt, the report retains the submitted amount for reference and processing continues.
+
+## Running locally
+
+The repository includes the input CSV, all 40 PDFs and the generated report. The application uses the .NET 10 SDK and a [Gemini API key](https://aistudio.google.com/api-keys). It requires no database.
 
 ```sh
 git clone https://github.com/nikolarakic1/nQodeTestAsingment.git
 cd nQodeTestAsingment/nQodeAsingment
-dotnet restore
 dotnet user-secrets set "Gemini:ApiKey" "YOUR_API_KEY"
 dotnet run --launch-profile http
 ```
 
-Open [localhost:5070](http://localhost:5070), select **Process expenses**, and keep the page open until the table appears. Select **Download CSV** to save the report. Processing takes several minutes and overwrites the project's `results.csv` when the batch finishes. Run one batch at a time.
+The dashboard is available at [localhost:5070](http://localhost:5070). **Process expenses** starts a new batch and replaces `results.csv` when it finishes. **Download CSV** exports the report.
 
-To inspect the AI extraction for a single claim without writing a report, run the following command from the same project directory.
+The default model is `gemini-3.5-flash-lite`. Processing the sample batch took about seven minutes locally. Requests run sequentially with a five-second delay to manage API usage. The Gemini client retries HTTP 429 and 503 responses.
 
-```sh
-dotnet run --launch-profile http -- --test-claim 1
-```
+## Limitations and testing
 
-The default model is `gemini-3.5-flash-lite`. To override it, set `Gemini:Model` in User Secrets. Outside the Development environment, supply `Gemini__ApiKey` through the environment. Never commit an API key.
+File hashes catch identical PDFs under different names but miss rescanned copies. The nightly rate is an average, so a higher charge on one night can be hidden by a lower charge on another. I would address these cases by comparing invoice identifiers and checking individual nightly rates where available.
 
-## How a decision is made
-
-1. [CsvService](nQodeAsingment/Service/CsvService.cs) reads `Data/claims.csv` with CsvHelper and resolves fields such as `amount_eur` using invariant culture.
-2. [ExpenseProcessingService](nQodeAsingment/Service/ExpenseProcessingService.cs) groups PDFs by SHA-256 digest before processing. Every claim in a group of byte-identical documents goes to manual review, even when filenames differ.
-3. [AiService](nQodeAsingment/Service/AiService.cs) sends each PDF and its claim description to Gemini. Flash-Lite supports PDF input and structured output in one request. The model classifies line items, extracts the document total and assesses business purpose, client meals, alcohol and personal purchases. The claimed amount is withheld so the model reads the total independently.
-4. [ExpenseDecisionService](nQodeAsingment/Service/ExpenseDecisionService.cs) groups line items by category and selects the largest subtotal. C# applies the policy limits to keep the same numerical rules across runs.
-5. The application writes `id,category,amount_eur,decision,reasoning`. The amount is the full document total in EUR to two decimal places. If extraction fails, the submitted amount is retained for reference and the claim goes to manual review.
-
-For example, claim 13 requests EUR 30.00 for a bus ticket. The receipt shows EUR 10.00. The report records EUR 10.00 and asks a reviewer to resolve the difference, even though public transport is eligible.
-
-## Policy choices
-
-- Duplicate documents, credit notes and mismatched amounts require review. Alcohol or personal purchases lead to rejection of the whole claim. Unclear business purpose, uncertain evidence and missing line items require review.
-- Before applying category limits, the service checks that line items reconcile to the document total within EUR 0.01. For mixed receipts it evaluates the dominant category subtotal. Claim 17, for example, has EUR 110.00 in accommodation on a EUR 140.00 receipt.
-- Meals are capped at EUR 30, or EUR 80 with a named client. A missing client name on a client meal triggers review. Accommodation is capped at EUR 120 per night. Exceeding either applicable limit leads to rejection.
-- Public transport and business taxis are approved after the general checks. Equipment, software and services are approved up to and including EUR 200. Higher amounts, unknown transport types and unclassified expenses require review.
-
-## Reliability and limitations
-
-A process-wide semaphore serializes Gemini calls. Each call waits five seconds before sending. The SDK handles HTTP 429 and 503 with up to three attempts in total and exponential backoff starting at six seconds. A failed analysis is flagged for review so other claims can continue. Quotas vary by account.
-
-The current version uses average nightly cost, which can hide an individual night above the limit. File hashing cannot detect a re-scanned copy. With more time I would validate individual nightly rates, compare invoice identifiers across files, and move long-running batches to a background worker with progress reporting and atomic report writes.
-
-## Regression testing
-
-Keep a reviewed set of PDF fixtures with expected amounts, categories and decisions. Test the policy separately with fixed AI responses at each limit and one cent above it. Include duplicate documents, mixed receipts, refunds, mismatched totals and failed extraction.
-
-Before changing the model or prompt, rerun the same fixtures and compare results by claim ID. Check row coverage, exact amounts, category and decision changes. Inspect newly approved claims first, especially any previously rejected or flagged for review. Evaluate explanations for factual accuracy and a useful next step rather than exact wording. Use a simulated provider to test retries and recovery without consuming API quota.
+For regression testing, I would use fixed AI responses to test each policy limit and one cent above it. I would also compare a new model or prompt against reviewed receipts by claim ID, checking amounts, categories and decisions. Previously rejected or flagged claims that become approved would be the first cases I would investigate.
